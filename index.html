@@ -51,6 +51,10 @@ kbd{font:600 10px var(--font-mono);border:1px solid var(--line-strong);border-ra
 .home-tools{position:absolute;left:32px;bottom:28px;z-index:6;display:flex;gap:8px;align-items:center}
 .home-tools .ic{width:auto;padding:0 12px}
 .hint-drag{font-size:12px;color:var(--muted);margin-left:6px}
+.no3d #stage,.no3d #stage-proc{display:none}
+.no3d #hotspots{inset:250px 32px 56px 32px;display:flex;flex-wrap:wrap;align-content:flex-start;gap:10px;overflow:auto;pointer-events:auto}
+.no3d #hotspots .hs{position:static;margin:0;transform:none!important;opacity:1!important;pointer-events:auto!important}
+@media (max-width:860px){.no3d #hotspots{inset:230px 18px 56px 18px}}
 #hotspots,#hotspots2d{position:absolute;inset:0;pointer-events:none;z-index:4}
 .hs{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:8px;transform-origin:0 0;white-space:nowrap;margin:-9px 0 0 -9px;transition:opacity .2s}
 #hotspots2d .hs{transform:none}
@@ -225,7 +229,7 @@ select.ic{appearance:none;-webkit-appearance:none;width:auto;min-width:44px;padd
   <div id="stage-home"><canvas id="stage"></canvas></div>
   <div class="glow"></div>
   <div id="hotspots"></div>
-  <section id="home-copy"><small data-t="aktif"></small><h1 data-t="home_h"></h1><p data-t="home_p"></p></section>
+  <section id="home-copy"><small data-t="aktif"></small><h1 data-t="home_h">Memuat atlas…</h1><p data-t="home_p">Mohon tunggu, aplikasi sedang dimuat.</p></section>
   <div class="credit home-credit">Tubuh: MakeHuman (CC0) · Kerangka: BodyParts3D © DBCLS, CC BY 4.0 · Otot: BodyParts3D, CC BY-SA 2.1 JP</div>
   <div class="home-tools"><span class="hint-drag">↻ geser untuk memutar</span></div>
   <aside id="drawer"></aside>
@@ -4596,6 +4600,7 @@ function applyLang() {
   $$('[data-tp]').forEach(el => el.placeholder = L(UI[el.dataset.tp]));
   renderHotspots(); if (st.region) renderDrawer(); if (st.view === 'proc') { renderHead(); renderStepper(); renderStep(); }
   crumbs();
+  if (window.NO3D) $('#home-copy small').textContent = L({ id: 'Model 3D tidak didukung perangkat ini — pilih region di bawah', en: '3D model not supported on this device — pick a region below', zh: '此设备不支持 3D 模型 — 请在下方选择部位', uz: '3D model bu qurilmada ishlamaydi — quyidan sohani tanlang' });
 }
 function crumbs() {
   const c = $('#crumbs'); const parts = [`<button data-go="home">${lang !== 'id' ? TT('Body') : 'Tubuh'}</button>`];
@@ -4861,10 +4866,17 @@ $('#q').addEventListener('input', e => search(e.target.value));
 $('#sel-lang').addEventListener('change', e => { lang = LANGS.includes(e.target.value) ? e.target.value : 'id'; try { localStorage.setItem('li-lang', lang); } catch (err) { } applyLang(); if ($('#q').value) search($('#q').value); });
 
 /* ===== Start ===== */
-SCENE.init($('#stage'));
+window.NO3D = false;
+try { SCENE.init($('#stage')); } catch (e) { console.error('3D tidak tersedia:', e); window.NO3D = true; }
+if (window.NO3D) {
+  document.body.classList.add('no3d');
+  const noop = () => {}, mini = () => ({ setJoint: noop });
+  for (const k of Object.keys(SCENE)) { const d = Object.getOwnPropertyDescriptor(SCENE, k); if (d && typeof d.value === 'function') SCENE[k] = k === 'project' ? () => ({ x: 0, y: 0, vis: false }) : k === 'mini' ? mini : k === 'wt' ? () => [0, 0, 0] : noop; }
+  try { if (SCENE.ap) Object.defineProperty(SCENE, 'ap', { configurable: true, value: new Proxy({ on: false, depth: 0, ids: () => [], moved: () => false }, { get: (t, k) => k in t ? t[k] : noop }) }); } catch (e) { }
+}
 SCENE.onFrame = () => { placeHotspots(); apFrame(); };
-applyLang();
-route();
+try { applyLang(); } catch (e) { console.error(e); }
+try { route(); } catch (e) { console.error(e); }
 </script>
 </body>
 </html>
